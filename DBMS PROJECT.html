@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShareMeal Logistics DBMS</title>
+    <!-- SQLite & ChartJS Engine -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <div id="loader" class="loader-container">
+        <h2>Initializing Database Environment...</h2>
+        <p>Loading internal SQLite engine and generating schema.</p>
+    </div>
+
+    <div class="app-wrapper" style="display:none;" id="main-app">
+        <!-- Main Application Content -->
+        <div class="main-content" id="main-content-area">
+            <nav class="navbar">
+                <div class="logo">
+                    <strong>ShareMeal</strong> Database Project
+                </div>
+                <div class="nav-links">
+                    <button class="nav-btn active" data-tab="dashboard">Food Tracking</button>
+                    <button class="nav-btn" data-tab="deliveries">Delivery Joins</button>
+                    <button class="nav-btn" data-tab="audit">Audit Logs</button>
+                    <button class="nav-btn" data-tab="analytics">Aggregate Views</button>
+                </div>
+                <div class="nav-actions">
+                    <button class="btn btn-secondary btn-small" onclick="window.print()">Generate PDF Report</button>
+                    <button class="btn btn-secondary btn-small" onclick="downloadDatabase()">Download .sqlite</button>
+                </div>
+            </nav>
+
+            <div class="container">
+                <!-- Global SQL Search Bar (COOL FEATURE) -->
+                <div class="global-search-container">
+                    <input type="text" id="global-search" class="search-input"
+                        placeholder="Execute SQL LIKE '%...%' Search across active tables..."
+                        onkeyup="liveSearch(this.value)">
+                    <span class="search-badge">SQL Indexed Search</span>
+                </div>
+
+                <!-- Dashboard Tab -->
+                <section id="dashboard" class="tab-content active">
+                    <header class="section-header">
+                        <div>
+                            <h2>Available Food Donations <span class="live-indicator">● LIVE Engine</span></h2>
+                            <p class="subtitle">Primary tracking table with INSERT operations and real-time triggers.
+                            </p>
+                        </div>
+                        <button class="btn btn-primary" onclick="openDonateModal()">+ Add Donation</button>
+                    </header>
+
+                    <div class="grid" id="donations-grid"></div>
+
+                    <div class="constraint-testing-section">
+                        <h3>Database Integrity Testing</h3>
+                        <p class="subtitle">Use these buttons to demonstrate how the database constraints (CHECK,
+                            FOREIGN KEY) prevent invalid data from entering the system.</p>
+                        <div class="testing-actions">
+                            <button class="btn btn-danger" onclick="violateCheckConstraint()">Test CHECK Constraint
+                                (Score > 100)</button>
+                            <button class="btn btn-danger" onclick="violateForeignKey()">Test FOREIGN KEY (Invalid NGO
+                                ID)</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Deliveries Tab -->
+                <section id="deliveries" class="tab-content">
+                    <header class="section-header">
+                        <div>
+                            <h2>Delivery Tracking</h2>
+                            <p class="subtitle">Data populated using multi-table JOIN operations (Deliveries, Users,
+                                FoodDonations).</p>
+                        </div>
+                    </header>
+                    <div class="table-card">
+                        <table id="deliveries-table">
+                            <thead>
+                                <tr>
+                                    <th>Del_ID</th>
+                                    <th>Food Item</th>
+                                    <th>Donor &rarr; NGO</th>
+                                    <th>Agent Data</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Audit Tab -->
+                <section id="audit" class="tab-content">
+                    <header class="section-header">
+                        <div>
+                            <h2>Database Audit Logs</h2>
+                            <p class="subtitle">Generated automatically by AFTER UPDATE database triggers. Provides a
+                                delta-view of historical changes.</p>
+                        </div>
+                    </header>
+                    <div class="table-card">
+                        <table id="audit-table">
+                            <thead>
+                                <tr>
+                                    <th>Log ID</th>
+                                    <th>Timestamp</th>
+                                    <th>Table Focus</th>
+                                    <th>Record ID</th>
+                                    <th>Action Fired</th>
+                                    <th style="width: 25%">State Delta (Old → New)</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Analytics Tab -->
+                <section id="analytics" class="tab-content">
+                    <header class="section-header">
+                        <div>
+                            <h2>Analytics Dashboard</h2>
+                            <p class="subtitle">Statistics generated using SQL CREATE VIEW, GROUP BY, and aggregate
+                                functions over historical rows.</p>
+                        </div>
+                    </header>
+                    <div class="analytics-grid" id="analytics-grid" style="margin-bottom: 2rem;"></div>
+
+                    <div class="charts-container"
+                        style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-bottom: 2rem;">
+                        <div class="card" style="background:#fff;">
+                            <h3
+                                style="margin-bottom: 1rem; color:var(--text-dark); font-size:1.1rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
+                                Top Food Donors (Kg)</h3>
+                            <canvas id="donorsChart" width="400" height="200"></canvas>
+                        </div>
+                        <div class="card" style="background:#fff;">
+                            <h3
+                                style="margin-bottom: 1rem; color:var(--text-dark); font-size:1.1rem; border-bottom:1px solid #e2e8f0; padding-bottom:0.5rem;">
+                                System User Distribution</h3>
+                            <canvas id="rolesChart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+
+                    <h3 class="section-title">User Roster & Trust Scores</h3>
+                    <div class="grid" id="users-grid"></div>
+                </section>
+            </div>
+        </div>
+
+        <!-- SQL Console Panel (COOL FEATURE) -->
+        <div class="sql-console" id="sql-console-panel">
+            <div class="console-header">
+                <div>
+                    <span>SQL Output Console</span>
+                    <span class="db-memory-badge" id="db-memory-badge">...</span>
+                </div>
+                <button class="console-toggle-btn" onclick="toggleConsoleFull()" title="Toggle Fullscreen Editor">[ ]
+                    Maximize</button>
+            </div>
+            <div class="console-body" id="sql-log">
+                <div class="comment">-- SQLite PRAGMA & Memory Allocations loaded.</div>
+                <div class="comment">-- Engine is listening for queries.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="modal-backdrop" class="modal-backdrop"></div>
+
+    <div id="donate-modal" class="modal">
+        <div class="modal-header">
+            <h3>Add New Food Donation</h3>
+            <button class="close-btn" onclick="closeModals()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="donate-form">
+                <div class="form-group">
+                    <label>Select Donor</label>
+                    <select id="donate-donor" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Food Description</label>
+                    <input type="text" id="donate-item" placeholder="E.g., 20 boxes of rice" required>
+                </div>
+                <div class="form-group">
+                    <label>Quantity</label>
+                    <input type="number" id="donate-qty" min="1" value="10" required>
+                </div>
+                <div class="form-group">
+                    <label>Preparation Time</label>
+                    <input type="datetime-local" id="donate-time" required>
+                </div>
+                <button type="submit" class="btn btn-primary form-submit-btn">Execute Database Record</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="claim-modal" class="modal">
+        <div class="modal-header">
+            <h3>Assign Delivery (Database Transaction)</h3>
+            <button class="close-btn" onclick="closeModals()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="claim-form">
+                <input type="hidden" id="claim-donation-id">
+                <div class="form-group">
+                    <label>Receiving NGO</label>
+                    <select id="claim-ngo" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Assigned Delivery Agent</label>
+                    <select id="claim-agent" required></select>
+                </div>
+                <div class="alert-info">
+                    Note: Submitting this form executes a BEGIN TRANSACTION to simultaneously update the donation status
+                    and insert a new delivery record. It will rollback if a constraint fails.
+                </div>
+                <button type="submit" class="btn btn-primary form-submit-btn">Process Transaction</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
